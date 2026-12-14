@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>일기장</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 40px auto; padding: 0 16px; }
+    input, textarea { width: 100%; padding: 8px; margin-bottom: 10px; box-sizing: border-box; }
+    button { padding: 6px 12px; cursor: pointer; margin-right: 6px; }
+    .card { border: 1px solid #ddd; border-radius: 8px; padding: 14px; margin-top: 14px; }
+    .meta { color: #666; font-size: 12px; margin-bottom: 8px; }
+  </style>
+</head>
+<body>
+  <h1>일기장</h1>
+
+  <form id="diaryForm">
+    <input type="hidden" id="diaryId" />
+    <input type="text" id="title" placeholder="제목" required />
+    <textarea id="content" rows="4" placeholder="내용" required></textarea>
+    <button type="submit" id="submitBtn">저장</button>
+    <button type="button" id="cancelBtn" style="display:none;">취소</button>
+  </form>
+
+  <div id="diaryList"></div>
+
+  <script>
+    const API_URL = '/api/diaries';
+    const form = document.getElementById('diaryForm');
+    const diaryIdInput = document.getElementById('diaryId');
+    const titleInput = document.getElementById('title');
+    const contentInput = document.getElementById('content');
+    const submitBtn = document.getElementById('submitBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const diaryList = document.getElementById('diaryList');
+
+    async function loadDiaries() {
+      const res = await fetch(API_URL);
+      const diaries = await res.json();
+      diaryList.innerHTML = diaries.map(d => `
+        <div class="card">
+          <h3>${escapeHtml(d.title)}</h3>
+          <div class="meta">${new Date(d.createdAt).toLocaleString()}</div>
+          <p>${escapeHtml(d.content).replace(/\n/g, '<br>')}</p>
+          <button onclick="startEdit('${d._id}', '${escapeJs(d.title)}', '${escapeJs(d.content)}')">수정</button>
+          <button onclick="deleteDiary('${d._id}')">삭제</button>
+        </div>
+      `).join('');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = diaryIdInput.value;
+      const payload = { title: titleInput.value, content: contentInput.value };
+
+      await fetch(id ? `${API_URL}/${id}` : API_URL, {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      resetForm();
+      loadDiaries();
+    });
+
+    window.startEdit = (id, title, content) => {
+      diaryIdInput.value = id;
+      titleInput.value = title;
+      contentInput.value = content;
+      submitBtn.textContent = '수정 완료';
+      cancelBtn.style.display = 'inline-block';
+    };
+
+    window.deleteDiary = async (id) => {
+      await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+      loadDiaries();
+    };
+
+    cancelBtn.addEventListener('click', resetForm);
+
+    function resetForm() {
+      diaryIdInput.value = '';
+      titleInput.value = '';
+      contentInput.value = '';
+      submitBtn.textContent = '저장';
+      cancelBtn.style.display = 'none';
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, '\\n');
+    }
+
+    loadDiaries();
+  </script>
+</body>
+</html>
